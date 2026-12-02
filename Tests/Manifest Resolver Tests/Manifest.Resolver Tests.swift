@@ -205,16 +205,25 @@ extension `Manifest.Resolver Tests`.Integration {
     }
 
     #if !os(Windows)
-        @Test
-        func `a valid manifest still resolves through buildConfiguration`() throws {
+        /// The checkouts of json and file-system that SwiftPM made above the test image. A build that holds them
+        /// by path, as a composed build of the fleet does, has none, and the test below does not run there.
+        static let dependencyCheckouts: (json: Swift.String, fileSystem: Swift.String)? = {
             let checkouts = Self._checkoutsDirectoriesAboveTestImage()
             guard
-                let jsonPackagePath = Self._firstReadableDirectory(checkouts.map { $0 + "/json" }),
-                let fileSystemPackagePath = Self._firstReadableDirectory(checkouts.map { $0 + "/file-system" })
-            else {
-                Issue.record("Could not locate the json / file-system checkouts above the test image.")
-                return
-            }
+                let json = Self._firstReadableDirectory(checkouts.map { $0 + "/json" }),
+                let fileSystem = Self._firstReadableDirectory(checkouts.map { $0 + "/file-system" })
+            else { return nil }
+            return (json, fileSystem)
+        }()
+
+        @Test(
+            .enabled(
+                if: `Manifest.Resolver Tests`.Integration.dependencyCheckouts != nil,
+                "json and file-system are checked out above the test image"
+            )
+        )
+        func `a valid manifest still resolves through buildConfiguration`() throws {
+            let (jsonPackagePath, fileSystemPackagePath) = try #require(Self.dependencyCheckouts)
             let root = try Self.consumerRoot(key: "valid", manifest: "let manifest: Int = 7\n")
             let configuration = try Self.resolve(
                 root: root,
