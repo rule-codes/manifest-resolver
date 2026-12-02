@@ -1,0 +1,5 @@
+description: "Folds a configuration manifest and its parent manifests into one configuration."
+homepage: "https://rule.codes"
+readme:
+  family: E
+layer: compositions

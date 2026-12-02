@@ -1,0 +1,64 @@
+// swift-tools-version: 6.4
+
+import PackageDescription
+
+let package = Package(
+    name: "manifest-resolver",
+    platforms: [
+        .macOS(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
+    ],
+    products: [
+        .library(name: "Manifest Resolver", targets: ["Manifest Resolver"])
+    ],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/manifest", branch: "main", traits: ["Parser"]),
+        .package(url: "https://github.com/rule-codes/manifest-loader", branch: "main"),
+        .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
+        .package(url: "https://github.com/rule-codes/process", branch: "main"),
+        .package(url: "https://github.com/rule-codes/uri-standard", branch: "main"),
+        .package(url: "https://github.com/rule-codes/path", branch: "main"),
+    ],
+    targets: [
+        .target(
+            name: "Manifest Resolver",
+            dependencies: [
+                .product(name: "Manifest", package: "manifest"),
+                .product(name: "Manifest Loader", package: "manifest-loader"),
+                .product(name: "File System", package: "file-system"),
+                .product(name: "Process", package: "process"),
+                .product(name: "URI Standard", package: "uri-standard"),
+            ]
+        ),
+        .testTarget(
+            name: "Manifest Resolver Tests",
+            dependencies: [
+                .target(name: "Manifest Resolver"),
+                .product(name: "Manifest Loader", package: "manifest-loader"),
+                .product(name: "File System", package: "file-system"),
+                .product(name: "Path", package: "path"),
+                .product(name: "URI Standard", package: "uri-standard"),
+            ]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)
+
+for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+    let ecosystem: [SwiftSetting] = [
+        .strictMemorySafety(),
+        .enableUpcomingFeature("ExistentialAny"),
+        .enableUpcomingFeature("InternalImportsByDefault"),
+        .enableUpcomingFeature("MemberImportVisibility"),
+        .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+        .enableExperimentalFeature("Lifetimes"),
+        .enableUpcomingFeature("InferIsolatedConformances"),
+    ]
+
+    let package: [SwiftSetting] = []
+
+    target.swiftSettings = (target.swiftSettings ?? []) + ecosystem + package
+}
