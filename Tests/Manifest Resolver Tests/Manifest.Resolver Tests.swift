@@ -147,8 +147,8 @@ extension `Manifest.Resolver Tests`.Integration {
 
     static func consumerRoot(key: Swift.String, manifest: Swift.String) throws -> Swift.String {
         let root = "/tmp/swift-manifests-resolver-\(key)-\(Swift.UInt64.random(in: .min ... .max))"
-        try Manifest._createDirectoryRecursive(at: root)
-        try Manifest._writeAtomic(manifest, to: root + "/Lint.swift")
+        try Manifest.Loader._createDirectoryRecursive(at: root)
+        try Manifest.Loader._writeAtomic(manifest, to: root + "/Lint.swift")
         return root
     }
 

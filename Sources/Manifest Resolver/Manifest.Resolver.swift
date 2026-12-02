@@ -44,7 +44,7 @@ extension Manifest.Resolver {
         }
 
         let consumerManifest: M
-        do throws(Manifest.Error) {
+        do throws(Manifest.Loader.Error) {
             consumerManifest = try Manifest.Loader.load(
                 M.self,
                 from: consumerPackageRoot,
@@ -357,7 +357,7 @@ extension Manifest.Resolver {
             )
         }
 
-        do throws(Manifest.Error) {
+        do throws(Manifest.Loader.Error) {
             return try Manifest.Loader.load(
                 M.self,
                 from: tempDirectoryString,
