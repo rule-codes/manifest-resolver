@@ -1,7 +1,7 @@
 import File_System
 import Path
 import Testing
-import URI_Standard
+import URI
 
 @testable import Manifest_Loader
 @testable import Manifest_Resolver

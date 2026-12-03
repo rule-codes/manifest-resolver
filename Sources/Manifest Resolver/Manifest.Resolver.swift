@@ -3,7 +3,7 @@ public import JSON
 public import Manifest
 internal import Manifest_Loader
 internal import Process
-internal import URI_Standard
+internal import URI
 
 extension Manifest {
 

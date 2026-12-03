@@ -1,5 +1,5 @@
 public import Manifest_Loader
-public import URI_Standard
+public import URI
 
 extension Manifest.Resolver {
 

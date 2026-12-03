@@ -19,7 +19,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/manifest-loader", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main"),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
-        .package(url: "https://github.com/rule-codes/uri-standard", branch: "main"),
+        .package(url: "https://github.com/rule-codes/uri", branch: "main"),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
     ],
     targets: [
@@ -30,7 +30,7 @@ let package = Package(
                 .product(name: "Manifest Loader", package: "manifest-loader"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "Process", package: "process"),
-                .product(name: "URI Standard", package: "uri-standard"),
+                .product(name: "URI", package: "uri"),
             ]
         ),
         .testTarget(
@@ -40,7 +40,7 @@ let package = Package(
                 .product(name: "Manifest Loader", package: "manifest-loader"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "Path", package: "path"),
-                .product(name: "URI Standard", package: "uri-standard"),
+                .product(name: "URI", package: "uri"),
             ]
         ),
     ],
