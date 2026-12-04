@@ -264,9 +264,13 @@ extension `Manifest.Resolver Tests`.Integration {
 
     private static func _firstReadableDirectory(_ candidates: [Swift.String]) -> Swift.String? {
         for candidate in candidates {
-            guard let directory = try? File.Directory(validating: candidate) else { continue }
-            guard (try? directory.entries()) != nil else { continue }
-            return candidate
+            do {
+                let directory = try File.Directory(validating: candidate)
+                _ = try directory.entries()
+                return candidate
+            } catch {
+                continue
+            }
         }
         return nil
     }
@@ -289,9 +293,9 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
     }
 
     @Test
-    func `walkParents reports an unsupported parent scheme instead of ending the chain`() {
+    func `parents reports an unsupported parent scheme instead of ending the chain`() {
         #expect {
-            try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.walkParents(
+            try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.parents(
                 from: "// parent: git://example.com/Lint.swift\nlet manifest: Int = 1\n",
                 filename: "Lint.swift",
                 dependencies: []

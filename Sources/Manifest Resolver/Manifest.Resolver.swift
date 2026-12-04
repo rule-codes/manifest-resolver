@@ -12,7 +12,7 @@ extension Manifest {
 
 extension Manifest.Resolver {
 
-    public static func walkParents(
+    public static func parents(
         from consumerSource: Swift.String,
         filename: File.Path.Component,
         dependencies: [Manifest.Dependency]
@@ -25,6 +25,15 @@ extension Manifest.Resolver {
             filename: filename,
             dependencies: dependencies
         )
+    }
+
+    @available(*, deprecated, renamed: "parents(from:filename:dependencies:)")
+    public static func walkParents(
+        from consumerSource: Swift.String,
+        filename: File.Path.Component,
+        dependencies: [Manifest.Dependency]
+    ) throws(Manifest.Resolver<M, C>.Error) -> [M] {
+        try parents(from: consumerSource, filename: filename, dependencies: dependencies)
     }
 
     public static func resolve(
@@ -173,12 +182,12 @@ extension Manifest.Resolver {
         if let cached = memo[uri] {
             return cached
         }
-        let content: Swift.String
-        if uri.scheme?.value == "file" {
-            content = try fetchFile(uri)
-        } else {
-            content = try fetchHTTP(uri)
-        }
+        let content: Swift.String =
+            if uri.scheme?.value == "file" {
+                try fetchFile(uri)
+            } else {
+                try fetchHTTP(uri)
+            }
         memo[uri] = content
         return content
     }
