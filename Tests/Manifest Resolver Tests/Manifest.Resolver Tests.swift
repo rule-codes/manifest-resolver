@@ -171,7 +171,7 @@ extension `Manifest.Resolver Tests`.Integration {
         root: Swift.String,
         dependencies: [Manifest.Dependency]
     ) {
-        do {
+        do throws(Resolver.Error) {
             let configuration = try resolve(root: root, dependencies: dependencies)
             Issue.record("Expected consumerLoadFailed, resolved \(configuration) instead")
         } catch {
