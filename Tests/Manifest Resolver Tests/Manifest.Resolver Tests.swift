@@ -39,7 +39,7 @@ extension `Manifest.Resolver Tests`.Unit {
         let result = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>
             .resolve(
                 consumerPackageRoot: "/nonexistent/path/that/should/not/exist",
-                filename: "Lint.swift",
+                filename: File.Path.Component(unchecked: "Lint.swift"),
                 dependencies: [],
                 defaultConfiguration: { `Manifest.Resolver Tests`.Configuration(value: 999) },
                 buildConfiguration: { manifest, _ in
@@ -158,7 +158,7 @@ extension `Manifest.Resolver Tests`.Integration {
     ) throws(Resolver.Error) -> `Manifest.Resolver Tests`.Configuration {
         try Resolver.resolve(
             consumerPackageRoot: root,
-            filename: "Lint.swift",
+            filename: File.Path.Component(unchecked: "Lint.swift"),
             dependencies: dependencies,
             defaultConfiguration: { `Manifest.Resolver Tests`.Configuration(value: 999) },
             buildConfiguration: { manifest, _ in
@@ -243,7 +243,7 @@ extension `Manifest.Resolver Tests`.Integration {
 
     private static func _testImagePath() -> Swift.String? {
         #if canImport(Darwin)
-            var info = Dl_info()
+            var info = unsafe Dl_info()
             guard unsafe dladdr(#dsohandle, &info) != 0, let name = unsafe info.dli_fname else { return nil }
             return unsafe Swift.String(cString: name)
         #else
@@ -297,7 +297,7 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
         #expect {
             try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.parents(
                 from: "// parent: git://example.com/Lint.swift\nlet manifest: Int = 1\n",
-                filename: "Lint.swift",
+                filename: File.Path.Component(unchecked: "Lint.swift"),
                 dependencies: []
             )
         } throws: { error in
