@@ -2,4 +2,4 @@ description: "Folds a configuration manifest and its parent manifests into one c
 homepage: "https://rule.codes"
 readme:
   family: E
-layer: compositions
+class: composition
