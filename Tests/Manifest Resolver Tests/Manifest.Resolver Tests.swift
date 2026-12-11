@@ -205,8 +205,6 @@ extension `Manifest.Resolver Tests`.Integration {
     }
 
     #if !os(Windows)
-        /// The checkouts of json and file-system that SwiftPM made above the test image. A build that holds them
-        /// by path, as a composed build of the fleet does, has none, and the test below does not run there.
         static let dependencyCheckouts: (json: Swift.String, fileSystem: Swift.String)? = {
             let checkouts = Self._checkoutsDirectoriesAboveTestImage()
             guard
