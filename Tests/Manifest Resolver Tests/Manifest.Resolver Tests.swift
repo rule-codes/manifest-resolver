@@ -146,7 +146,7 @@ extension `Manifest.Resolver Tests`.Integration {
     typealias Resolver = Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>
 
     static func consumerRoot(key: Swift.String, manifest: Swift.String) throws -> Swift.String {
-        let root = "/tmp/swift-manifests-resolver-\(key)-\(Swift.UInt64.random(in: .min ... .max))"
+        let root = try File.Path.Temporary.unique(prefix: "swift-manifests-resolver-\(key)-").description
         try Manifest.Loader._createDirectoryRecursive(at: root)
         try Manifest.Loader._writeAtomic(manifest, to: root + "/Lint.swift")
         return root
