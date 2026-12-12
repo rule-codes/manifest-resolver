@@ -7,7 +7,7 @@ internal import URI
 
 extension Manifest {
 
-    public enum Resolver<M: JSON.Serializable, C>: Swift.Sendable {}
+    public enum Resolver<M: JSON.Coded, C>: Swift.Sendable {}
 }
 
 extension Manifest.Resolver {

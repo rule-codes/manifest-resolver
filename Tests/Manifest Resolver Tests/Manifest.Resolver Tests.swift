@@ -1,4 +1,5 @@
 import File_System
+import JSON
 import Path
 import Testing
 import URI
@@ -15,6 +16,10 @@ struct `Manifest.Resolver Tests` {
     @Suite struct Unit {}
     @Suite struct `Edge Case` {}
     @Suite struct Integration {}
+
+    struct Count: RawRepresentable, JSON.Coded {
+        let rawValue: Swift.Int
+    }
 
     struct Configuration: Sendable, Equatable {
         let value: Swift.Int
@@ -36,14 +41,14 @@ struct `Manifest.Resolver Tests` {
 extension `Manifest.Resolver Tests`.Unit {
     @Test
     func `Non-existent package root falls back to defaultConfiguration`() throws {
-        let result = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>
+        let result = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>
             .resolve(
                 consumerPackageRoot: "/nonexistent/path/that/should/not/exist",
                 filename: File.Path.Component(unchecked: "Lint.swift"),
                 dependencies: [],
                 defaultConfiguration: { `Manifest.Resolver Tests`.Configuration(value: 999) },
                 buildConfiguration: { manifest, _ in
-                    `Manifest.Resolver Tests`.Configuration(value: manifest)
+                    `Manifest.Resolver Tests`.Configuration(value: manifest.rawValue)
                 }
             )
         #expect(result == `Manifest.Resolver Tests`.Configuration(value: 999))
@@ -67,7 +72,7 @@ extension `Manifest.Resolver Tests`.Integration {
 
         let uri = try URI(`Manifest.Resolver Tests`.fileURIString(of: path))
         var memo: [URI: Swift.String] = [:]
-        let read = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.fetch(
+        let read = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.fetch(
             uri,
             memo: &memo
         )
@@ -91,7 +96,7 @@ extension `Manifest.Resolver Tests`.Integration {
         let uri = try URI(`Manifest.Resolver Tests`.fileURIString(of: path))
         var memo: [URI: Swift.String] = [:]
 
-        let first = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.fetch(
+        let first = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.fetch(
             uri,
             memo: &memo
         )
@@ -102,7 +107,7 @@ extension `Manifest.Resolver Tests`.Integration {
         let mutated = "let manifest: Int = 99\n"
         try File(path).write.atomic(mutated)
 
-        let second = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>
+        let second = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>
             .fetch(uri, memo: &memo)
         #expect(second == content)
         #expect(memo.count == 1)
@@ -124,8 +129,8 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
 
         let uri = try URI(`Manifest.Resolver Tests`.fileURIString(of: path))
         var memo: [URI: Swift.String] = [:]
-        do throws(Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.Error) {
-            _ = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.fetch(
+        do throws(Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.Error) {
+            _ = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.fetch(
                 uri,
                 memo: &memo
             )
@@ -143,7 +148,7 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
 }
 
 extension `Manifest.Resolver Tests`.Integration {
-    typealias Resolver = Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>
+    typealias Resolver = Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>
 
     static func consumerRoot(key: Swift.String, manifest: Swift.String) throws -> Swift.String {
         let root = try File.Path.Temporary.unique(prefix: "swift-manifests-resolver-\(key)-").description
@@ -162,7 +167,7 @@ extension `Manifest.Resolver Tests`.Integration {
             dependencies: dependencies,
             defaultConfiguration: { `Manifest.Resolver Tests`.Configuration(value: 999) },
             buildConfiguration: { manifest, _ in
-                `Manifest.Resolver Tests`.Configuration(value: manifest)
+                `Manifest.Resolver Tests`.Configuration(value: manifest.rawValue)
             }
         )
     }
@@ -222,7 +227,7 @@ extension `Manifest.Resolver Tests`.Integration {
         )
         func `a valid manifest still resolves through buildConfiguration`() throws {
             let (jsonPackagePath, fileSystemPackagePath) = try #require(Self.dependencyCheckouts)
-            let root = try Self.consumerRoot(key: "valid", manifest: "let manifest: Int = 7\n")
+            let root = try Self.consumerRoot(key: "valid", manifest: "import JSON\nstruct Count: RawRepresentable, JSON.Coded { let rawValue: Int }\nlet manifest = Count(rawValue: 7)\n")
             let configuration = try Self.resolve(
                 root: root,
                 dependencies: [
@@ -278,12 +283,12 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
     @Test
     func `parent directive with an unsupported scheme is reported`() {
         #expect {
-            try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.parseParent(
+            try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.parseParent(
                 in: "// parent: ftp://example.com/Lint.swift\nlet manifest: Int = 1\n"
             )
         } throws: { error in
             guard
-                case Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.Error
+                case Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.Error
                     .invalidParent(let directive, _) = error
             else { return false }
             return directive == "ftp://example.com/Lint.swift"
@@ -293,14 +298,14 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
     @Test
     func `parents reports an unsupported parent scheme instead of ending the chain`() {
         #expect {
-            try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.parents(
+            try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.parents(
                 from: "// parent: git://example.com/Lint.swift\nlet manifest: Int = 1\n",
                 filename: File.Path.Component(unchecked: "Lint.swift"),
                 dependencies: []
             )
         } throws: { error in
             guard
-                case Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.Error
+                case Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.Error
                     .invalidParent = error
             else { return false }
             return true
@@ -309,7 +314,7 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
 
     @Test
     func `source without a parent directive has no parent`() throws {
-        let parent = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.parseParent(
+        let parent = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.parseParent(
             in: "let manifest: Int = 1\n"
         )
         #expect(parent == nil)
@@ -317,7 +322,7 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
 
     @Test
     func `https parent directive parses as a URI`() throws {
-        let parent = try Manifest.Resolver<Swift.Int, `Manifest.Resolver Tests`.Configuration>.parseParent(
+        let parent = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.parseParent(
             in: "// parent: https://example.com/Lint.swift\nlet manifest: Int = 1\n"
         )
         #expect(parent != nil)
