@@ -27,15 +27,6 @@ extension Manifest.Resolver {
         )
     }
 
-    @available(*, deprecated, renamed: "parents(from:filename:dependencies:)")
-    public static func walkParents(
-        from consumerSource: Swift.String,
-        filename: File.Path.Component,
-        dependencies: [Manifest.Dependency]
-    ) throws(Manifest.Resolver<M, C>.Error) -> [M] {
-        try parents(from: consumerSource, filename: filename, dependencies: dependencies)
-    }
-
     public static func resolve(
         consumerPackageRoot: Swift.String,
         filename: File.Path.Component,
