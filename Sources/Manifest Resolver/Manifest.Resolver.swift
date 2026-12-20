@@ -35,11 +35,13 @@ extension Manifest.Resolver {
         buildConfiguration: (M, C?) -> C
     ) throws(Manifest.Resolver<M, C>.Error) -> C {
 
-        guard
-            let consumerSource = readSource(
-                at: consumerPackageRoot + "/" + filename.string
-            )
-        else {
+        let consumerPath: File.Path
+        do throws(File.Path.Error) {
+            consumerPath = try File.Path(consumerPackageRoot + "/" + filename.string)
+        } catch {
+            return defaultConfiguration()
+        }
+        guard let consumerSource = readSource(at: consumerPath) else {
             return defaultConfiguration()
         }
 
@@ -77,10 +79,9 @@ extension Manifest.Resolver {
 extension Manifest.Resolver {
 
     @inline(__always)
-    private static func readSource(at path: Swift.String) -> Swift.String? {
+    private static func readSource(at path: File.Path) -> Swift.String? {
         do {
-            let filePath = try File.Path(path)
-            let bytes: [Byte] = try File(filePath).read.full {
+            let bytes: [Byte] = try File(path).read.full {
                 (span: Swift.Span<Byte>) -> [Byte] in
                 var array: [Byte] = []
                 array.reserveCapacity(span.count)
