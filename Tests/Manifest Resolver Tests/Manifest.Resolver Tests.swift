@@ -13,9 +13,9 @@ import URI
 
 @Suite
 struct `Manifest.Resolver Tests` {
-    @Suite struct Unit {}
-    @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
+    @Suite(.timeLimit(.minutes(1))) struct Unit {}
+    @Suite(.timeLimit(.minutes(1))) struct `Edge Case` {}
+    @Suite(.timeLimit(.minutes(5))) struct Integration {}
 
     struct Count: RawRepresentable, JSON.Coded {
         let rawValue: Swift.Int
@@ -151,9 +151,10 @@ extension `Manifest.Resolver Tests`.Integration {
     typealias Resolver = Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>
 
     static func consumerRoot(key: Swift.String, manifest: Swift.String) throws -> Swift.String {
-        let root = try File.Path.Temporary.unique(prefix: "swift-manifests-resolver-\(key)-").description
-        try Manifest.Loader._createDirectoryRecursive(at: root)
-        try Manifest.Loader._writeAtomic(manifest, to: root + "/Lint.swift")
+        let directory = try File.Path.Temporary.unique(prefix: "swift-manifests-resolver-\(key)-")
+        let root = directory.description
+        try Manifest.Loader._createDirectoryRecursive(at: directory)
+        try Manifest.Loader._writeAtomic(manifest, to: try File.Path(root + "/Lint.swift"))
         return root
     }
 
