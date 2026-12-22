@@ -97,9 +97,9 @@ extension Manifest.Resolver {
         }
         let urlString = Swift.String(decoding: urlBytes, as: UTF8.self)
         guard
-            urlBytes.starts(with: schemePrefixHTTP)
-                || urlBytes.starts(with: schemePrefixHTTPS)
-                || urlBytes.starts(with: schemePrefixFile)
+            urlBytes.starts(with: "http://".utf8)
+                || urlBytes.starts(with: "https://".utf8)
+                || urlBytes.starts(with: "file://".utf8)
         else {
             throw .invalidParent(directive: urlString, reason: "only http://, https:// and file:// parents are supported")
         }
@@ -111,10 +111,6 @@ extension Manifest.Resolver {
     }
 
 }
-
-private let schemePrefixHTTP: [Swift.UInt8] = Swift.Array("http://".utf8)
-private let schemePrefixHTTPS: [Swift.UInt8] = Swift.Array("https://".utf8)
-private let schemePrefixFile: [Swift.UInt8] = Swift.Array("file://".utf8)
 
 extension Manifest.Resolver {
 
