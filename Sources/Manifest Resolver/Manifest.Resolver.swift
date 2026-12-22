@@ -81,13 +81,7 @@ extension Manifest.Resolver {
     @inline(__always)
     private static func readSource(at path: File.Path) -> Swift.String? {
         do {
-            let bytes: [Byte] = try File(path).read.full {
-                (span: Swift.Span<Byte>) -> [Byte] in
-                var array: [Byte] = []
-                array.reserveCapacity(span.count)
-                for i in (0..<span.count) { array.append(span[i]) }
-                return array
-            }
+            let bytes: [Byte] = try File(path).read.bytes()
             return Swift.String(decoding: bytes, as: UTF8.self)
         } catch {
             return nil
@@ -215,13 +209,7 @@ extension Manifest.Resolver {
         }
         do {
             let filePath = try File.Path(pathString)
-            let bytes: [Byte] = try File(filePath).read.full {
-                (span: Swift.Span<Byte>) -> [Byte] in
-                var array: [Byte] = []
-                array.reserveCapacity(span.count)
-                for i in (0..<span.count) { array.append(span[i]) }
-                return array
-            }
+            let bytes: [Byte] = try File(filePath).read.bytes()
             return Swift.String(decoding: bytes, as: UTF8.self)
         } catch {
             throw .parentFetchFailed(url: uri, exitCode: -1, stderr: "\(error)")
@@ -278,20 +266,14 @@ extension Manifest.Resolver {
         }
 
         let content: Swift.String
-        do throws(Either<File.System.Read.Full.Error, Never>) {
-            let bytes: [Byte] = try File(tempPath).read.full {
-                (span: Swift.Span<Byte>) -> [Byte] in
-                var array: [Byte] = []
-                array.reserveCapacity(span.count)
-                for i in (0..<span.count) { array.append(span[i]) }
-                return array
-            }
+        do throws(File.System.Read.Full.Error) {
+            let bytes: [Byte] = try File(tempPath).read.bytes()
             content = Swift.String(decoding: bytes, as: UTF8.self)
         } catch {
             throw .parentFetchFailed(
                 url: uri,
                 exitCode: 0,
-                stderr: "read temp: \(error.value)"
+                stderr: "read temp: \(error)"
             )
         }
 

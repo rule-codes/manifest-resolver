@@ -280,6 +280,48 @@ extension `Manifest.Resolver Tests`.Integration {
     }
 }
 
+#if !os(Windows)
+    extension `Manifest.Resolver Tests`.`Edge Case` {
+        @Test
+        func `an unreachable http parent is reported with the fetcher's exit code`() throws {
+            let uri = try URI("http://127.0.0.1:1/Lint.swift")
+            var memo: [URI: Swift.String] = [:]
+            #expect {
+                try `Manifest.Resolver Tests`.Integration.Resolver.fetch(uri, memo: &memo)
+            } throws: { error in
+                guard
+                    case `Manifest.Resolver Tests`.Integration.Resolver.Error.parentFetchFailed(let url, let exitCode, _) =
+                        error
+                else { return false }
+                return url == uri && exitCode != 0
+            }
+        }
+    }
+#endif
+
+extension `Manifest.Resolver Tests`.`Edge Case` {
+    @Test
+    func `a parent that does not load is reported with its URL`() throws {
+        let parentRoot = try `Manifest.Resolver Tests`.Integration.consumerRoot(
+            key: "parent",
+            manifest: "let manifest: Int = 1\n"
+        )
+        let parentURI = `Manifest.Resolver Tests`.fileURIString(of: try File.Path(parentRoot + "/Lint.swift"))
+        let uri = try URI(parentURI)
+        #expect {
+            try `Manifest.Resolver Tests`.Integration.Resolver.parents(
+                from: "// parent: \(parentURI)\n",
+                filename: File.Path.Component(unchecked: "Lint.swift"),
+                dependencies: []
+            )
+        } throws: { error in
+            guard case `Manifest.Resolver Tests`.Integration.Resolver.Error.parentFetchFailed(let url, _, let stderr) = error
+            else { return false }
+            return url == uri && stderr.hasPrefix("manifest.load:")
+        }
+    }
+}
+
 extension `Manifest.Resolver Tests`.`Edge Case` {
     @Test
     func `parent directive with an unsupported scheme is reported`() {
