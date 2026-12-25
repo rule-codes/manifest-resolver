@@ -178,7 +178,8 @@ extension Manifest.Resolver {
     private static func fetchFile(
         _ uri: URI
     ) throws(Manifest.Resolver<M, C>.Error) -> Swift.String {
-        guard let uriPath = uri.path else {
+        let uriPath = uri.path
+        guard !uriPath.isEmpty else {
             throw .parentFetchFailed(
                 url: uri,
                 exitCode: -1,
