@@ -179,7 +179,7 @@ extension Manifest.Resolver {
         _ uri: URI
     ) throws(Manifest.Resolver<M, C>.Error) -> Swift.String {
         let uriPath = uri.path
-        guard !uriPath.isEmpty else {
+        guard uriPath != .empty else {
             throw .parentFetchFailed(
                 url: uri,
                 exitCode: -1,

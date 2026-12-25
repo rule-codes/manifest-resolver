@@ -371,3 +371,20 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
         #expect(parent != nil)
     }
 }
+
+extension `Manifest.Resolver Tests`.`Edge Case` {
+    @Test(arguments: [("file://", true), ("file:///", false)])
+    func `only an empty path is refused as no path`(text: Swift.String, refused: Swift.Bool) throws {
+        typealias Resolver = Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>
+        let uri = try URI(text)
+        var memo: [URI: Swift.String] = [:]
+        let error = #expect(throws: Resolver.Error.self) {
+            try Resolver.fetch(uri, memo: &memo)
+        }
+        guard case .parentFetchFailed(_, _, let stderr) = error else {
+            Issue.record("unexpected error: \(Swift.String(describing: error))")
+            return
+        }
+        #expect((stderr == "URI has no path component") == refused)
+    }
+}
