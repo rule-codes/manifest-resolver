@@ -324,6 +324,35 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
 
 extension `Manifest.Resolver Tests`.`Edge Case` {
     @Test
+    func `a parent whose folder cannot be made is reported with its URL`() throws {
+        let uri = try URI("file:///swift-manifests-resolver-test-blocked/Lint.swift")
+        let blocked = try File.Path.Temporary.deterministic(
+            prefix: "swift-manifests-parent-eval-",
+            key: uri.value,
+            suffix: ""
+        )
+        try File(blocked).write.atomic("a file where the folder belongs")
+        defer {
+            do { try File(blocked).delete.existing() } catch {}
+        }
+
+        #expect {
+            try `Manifest.Resolver Tests`.Integration.Resolver.evalParent(
+                content: "let manifest: Int = 1\n",
+                url: uri,
+                filename: File.Path.Component(unchecked: "Lint.swift"),
+                dependencies: []
+            )
+        } throws: { error in
+            guard case `Manifest.Resolver Tests`.Integration.Resolver.Error.parentFetchFailed(let url, _, let stderr) = error
+            else { return false }
+            return url == uri && stderr.hasPrefix("temp dir:")
+        }
+    }
+}
+
+extension `Manifest.Resolver Tests`.`Edge Case` {
+    @Test
     func `parent directive with an unsupported scheme is reported`() {
         #expect {
             try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.parseParent(

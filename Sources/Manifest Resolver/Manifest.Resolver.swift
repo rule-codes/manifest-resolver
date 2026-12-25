@@ -274,13 +274,8 @@ extension Manifest.Resolver {
             )
         }
 
-        do throws(Process.Error) {
-            _ = try Process.Spawn.run(
-                Process.Spawn.Configuration(
-                    executable: "/bin/rm",
-                    arguments: ["-f", tempPath.description]
-                )
-            )
+        do throws(File.System.Delete.Error) {
+            try File(tempPath).delete.existing()
         } catch {
 
         }
@@ -315,15 +310,14 @@ extension Manifest.Resolver {
         let tempDirectoryString = tempDirectory.description
         let tempFilePathString = tempDirectoryString + "/" + filename.string
 
-        do throws(Process.Error) {
-            _ = try Process.Spawn.run(
-                Process.Spawn.Configuration(
-                    executable: "/bin/mkdir",
-                    arguments: ["-p", tempDirectoryString]
-                )
-            )
+        do throws(File.System.Create.Directory.Error) {
+            try File.Directory(tempDirectory).create.recursive()
         } catch {
-
+            throw .parentFetchFailed(
+                url: uri,
+                exitCode: 0,
+                stderr: "temp dir: \(error)"
+            )
         }
 
         do {
