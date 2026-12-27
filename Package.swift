@@ -42,6 +42,7 @@ let package = Package(
                 .product(name: "Manifest Loader", package: "manifest-loader"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "Path", package: "path"),
+                .product(name: "Process", package: "process"),
                 .product(name: "URI", package: "uri"),
                 .product(name: "JSON", package: "json"),
             ]

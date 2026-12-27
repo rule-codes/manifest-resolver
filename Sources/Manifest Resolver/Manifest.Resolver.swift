@@ -20,11 +20,7 @@ extension Manifest.Resolver {
         guard let firstParentURI = try parseParent(in: consumerSource) else {
             return []
         }
-        return try walk(
-            startingAt: firstParentURI,
-            filename: filename,
-            dependencies: dependencies
-        )
+        return try walk(startingAt: firstParentURI, filename: filename, dependencies: dependencies, load: load)
     }
 
     public static func resolve(
@@ -34,7 +30,24 @@ extension Manifest.Resolver {
         defaultConfiguration: () -> C,
         buildConfiguration: (M, C?) -> C
     ) throws(Manifest.Resolver<M, C>.Error) -> C {
+        try resolve(
+            consumerPackageRoot: consumerPackageRoot,
+            filename: filename,
+            dependencies: dependencies,
+            defaultConfiguration: defaultConfiguration,
+            buildConfiguration: buildConfiguration,
+            load: load
+        )
+    }
 
+    internal static func resolve(
+        consumerPackageRoot: Swift.String,
+        filename: File.Path.Component,
+        dependencies: [Manifest.Dependency],
+        defaultConfiguration: () -> C,
+        buildConfiguration: (M, C?) -> C,
+        load: (_ root: Swift.String, _ filename: File.Path.Component, _ dependencies: [Manifest.Dependency]) throws(Manifest.Loader.Error) -> M
+    ) throws(Manifest.Resolver<M, C>.Error) -> C {
         let consumerPath: File.Path
         do throws(File.Path.Error) {
             consumerPath = try File.Path(consumerPackageRoot + "/" + filename.string)
@@ -47,13 +60,7 @@ extension Manifest.Resolver {
 
         let consumerManifest: M
         do throws(Manifest.Loader.Error) {
-            consumerManifest = try Manifest.Loader.load(
-                M.self,
-                from: consumerPackageRoot,
-                named: filename,
-                binding: "manifest",
-                dependencies: dependencies
-            )
+            consumerManifest = try load(consumerPackageRoot, filename, dependencies)
         } catch {
             throw .consumerLoadFailed(error)
         }
@@ -62,17 +69,21 @@ extension Manifest.Resolver {
             return buildConfiguration(consumerManifest, nil)
         }
 
-        let parentChain = try walk(
-            startingAt: firstParentURI,
-            filename: filename,
-            dependencies: dependencies
-        )
+        let parentChain = try walk(startingAt: firstParentURI, filename: filename, dependencies: dependencies, load: load)
 
         var current: C? = nil
         for parentManifest in parentChain {
             current = buildConfiguration(parentManifest, current)
         }
         return buildConfiguration(consumerManifest, current)
+    }
+
+    private static func load(
+        _ root: Swift.String,
+        _ filename: File.Path.Component,
+        _ dependencies: [Manifest.Dependency]
+    ) throws(Manifest.Loader.Error) -> M {
+        try Manifest.Loader.load(M.self, from: root, named: filename, binding: "manifest", dependencies: dependencies)
     }
 }
 
@@ -118,7 +129,8 @@ extension Manifest.Resolver {
     internal static func walk(
         startingAt rootURL: URI,
         filename: File.Path.Component,
-        dependencies: [Manifest.Dependency]
+        dependencies: [Manifest.Dependency],
+        load: (_ root: Swift.String, _ filename: File.Path.Component, _ dependencies: [Manifest.Dependency]) throws(Manifest.Loader.Error) -> M
     ) throws(Manifest.Resolver<M, C>.Error) -> [M] {
         var visited: Set<URI> = []
         var visitedOrder: [URI] = []
@@ -142,7 +154,8 @@ extension Manifest.Resolver {
                 content: content,
                 url: uri,
                 filename: filename,
-                dependencies: dependencies
+                dependencies: dependencies,
+                load: load
             )
             chain.append(parentManifest)
 
@@ -159,7 +172,8 @@ extension Manifest.Resolver {
     @inline(__always)
     internal static func fetch(
         _ uri: URI,
-        memo: inout [URI: Swift.String]
+        memo: inout [URI: Swift.String],
+        run: (Process.Spawn.Configuration) throws(Process.Error) -> Process.Output = curl
     ) throws(Manifest.Resolver<M, C>.Error) -> Swift.String {
         if let cached = memo[uri] {
             return cached
@@ -168,7 +182,7 @@ extension Manifest.Resolver {
             if uri.scheme?.value == "file" {
                 try fetchFile(uri)
             } else {
-                try fetchHTTP(uri)
+                try fetchHTTP(uri, run: run)
             }
         memo[uri] = content
         return content
@@ -179,7 +193,7 @@ extension Manifest.Resolver {
         _ uri: URI
     ) throws(Manifest.Resolver<M, C>.Error) -> Swift.String {
         let uriPath = uri.path
-        guard uriPath != .empty else {
+        guard uriPath.isAbsolute else {
             throw .parentFetchFailed(
                 url: uri,
                 exitCode: -1,
@@ -187,23 +201,19 @@ extension Manifest.Resolver {
             )
         }
         let pathString: Swift.String
-        if uriPath.isAbsolute {
-            #if os(Windows)
+        #if os(Windows)
 
-                if let first = uriPath.segments.first,
-                    first.count == 2,
-                    first.hasSuffix(":")
-                {
-                    pathString = uriPath.segments.joined(separator: "/")
-                } else {
-                    pathString = "/" + uriPath.segments.joined(separator: "/")
-                }
-            #else
+            if let first = uriPath.segments.first,
+                first.count == 2,
+                first.hasSuffix(":")
+            {
+                pathString = uriPath.segments.joined(separator: "/")
+            } else {
                 pathString = "/" + uriPath.segments.joined(separator: "/")
-            #endif
-        } else {
-            pathString = uriPath.segments.joined(separator: "/")
-        }
+            }
+        #else
+            pathString = "/" + uriPath.segments.joined(separator: "/")
+        #endif
         do {
             let filePath = try File.Path(pathString)
             let bytes: [Byte] = try File(filePath).read.bytes()
@@ -214,73 +224,35 @@ extension Manifest.Resolver {
     }
 
     @inline(__always)
-    private static func fetchHTTP(
-        _ uri: URI
+    internal static func fetchHTTP(
+        _ uri: URI,
+        run: (Process.Spawn.Configuration) throws(Process.Error) -> Process.Output
     ) throws(Manifest.Resolver<M, C>.Error) -> Swift.String {
-        let tempPath: File.Path
-        do throws(File.Path.Error) {
-            tempPath = try File.Path.Temporary.deterministic(
-                prefix: "swift-manifests-fetch-",
-                key: uri.value,
-                suffix: ".tmp"
-            )
-        } catch {
-            throw .parentFetchFailed(
-                url: uri,
-                exitCode: -1,
-                stderr: "temp path: \(error)"
-            )
-        }
-
-        let configuration = Process.Spawn.Configuration(
-            executable: "/usr/bin/curl",
-            arguments: ["-fsSL", uri.value, "-o", tempPath.description]
-        )
-
-        let status: Process.Status
+        let output: Process.Output
         do throws(Process.Error) {
-            status = try Process.Spawn.run(configuration).status
-        } catch {
-            throw .parentFetchFailed(
-                url: uri,
-                exitCode: -1,
-                stderr: "spawn: \(error)"
+            output = try run(
+                Process.Spawn.Configuration(
+                    executable: "/usr/bin/curl",
+                    arguments: ["-fsSL", uri.value],
+                    stdout: .pipe,
+                    stderr: .pipe
+                )
             )
-        }
-
-        guard case .exited(let code) = status, code == 0 else {
-            let exitCode: Swift.Int32
-            switch status {
-            case .exited(let c): exitCode = c
-            case .signaled(let s): exitCode = -s
-            case .stopped(let s): exitCode = -s
-            }
-            throw .parentFetchFailed(
-                url: uri,
-                exitCode: exitCode,
-                stderr: ""
-            )
-        }
-
-        let content: Swift.String
-        do throws(File.System.Read.Full.Error) {
-            let bytes: [Byte] = try File(tempPath).read.bytes()
-            content = Swift.String(decoding: bytes, as: UTF8.self)
         } catch {
-            throw .parentFetchFailed(
-                url: uri,
-                exitCode: 0,
-                stderr: "read temp: \(error)"
-            )
+            throw .parentFetchFailed(url: uri, exitCode: -1, stderr: "spawn: \(error)")
         }
 
-        do throws(File.System.Delete.Error) {
-            try File(tempPath).delete.existing()
-        } catch {
-
+        let exitCode: Swift.Int32
+        switch output.status {
+        case .exited(code: 0): return Swift.String(decoding: output.stdout ?? [], as: UTF8.self)
+        case .exited(let code): exitCode = code
+        case .signaled(let signal), .stopped(let signal): exitCode = Swift.Int32(clamping: -Swift.Int64(signal))
         }
+        throw .parentFetchFailed(url: uri, exitCode: exitCode, stderr: Swift.String(decoding: output.stderr ?? [], as: UTF8.self))
+    }
 
-        return content
+    internal static func curl(_ configuration: Process.Spawn.Configuration) throws(Process.Error) -> Process.Output {
+        try Process.Spawn.run(configuration)
     }
 }
 
@@ -291,15 +263,17 @@ extension Manifest.Resolver {
         content: Swift.String,
         url uri: URI,
         filename: File.Path.Component,
-        dependencies: [Manifest.Dependency]
+        dependencies: [Manifest.Dependency],
+        load: (_ root: Swift.String, _ filename: File.Path.Component, _ dependencies: [Manifest.Dependency]) throws(Manifest.Loader.Error) -> M
     ) throws(Manifest.Resolver<M, C>.Error) -> M {
         let tempDirectory: File.Path
-        do throws(File.Path.Error) {
+        do {
             tempDirectory = try File.Path.Temporary.deterministic(
                 prefix: "swift-manifests-parent-eval-",
                 key: uri.value,
                 suffix: ""
             )
+            try File.Directory(tempDirectory).create.recursive()
         } catch {
             throw .parentFetchFailed(
                 url: uri,
@@ -309,16 +283,6 @@ extension Manifest.Resolver {
         }
         let tempDirectoryString = tempDirectory.description
         let tempFilePathString = tempDirectoryString + "/" + filename.string
-
-        do throws(File.System.Create.Directory.Error) {
-            try File.Directory(tempDirectory).create.recursive()
-        } catch {
-            throw .parentFetchFailed(
-                url: uri,
-                exitCode: 0,
-                stderr: "temp dir: \(error)"
-            )
-        }
 
         do {
             let filePath = try File.Path(tempFilePathString)
@@ -332,13 +296,7 @@ extension Manifest.Resolver {
         }
 
         do throws(Manifest.Loader.Error) {
-            return try Manifest.Loader.load(
-                M.self,
-                from: tempDirectoryString,
-                named: filename,
-                binding: "manifest",
-                dependencies: dependencies
-            )
+            return try load(tempDirectoryString, filename, dependencies)
         } catch {
             throw .parentFetchFailed(
                 url: uri,

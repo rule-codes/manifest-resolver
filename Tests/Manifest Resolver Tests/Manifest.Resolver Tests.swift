@@ -58,11 +58,7 @@ extension `Manifest.Resolver Tests`.Unit {
 extension `Manifest.Resolver Tests`.Integration {
     @Test
     func `fetch reads file:// URI content from an existing file`() throws {
-        let path = try File.Path.Temporary.deterministic(
-            prefix: "swift-manifests-resolver-test-",
-            key: "fetchReadsFileURIContent",
-            suffix: ".txt"
-        )
+        let path = try File.Path.Temporary.unique(prefix: "swift-manifests-resolver-test-")
         defer {
 
             try? File.System.Delete.delete(at: path)
@@ -81,11 +77,7 @@ extension `Manifest.Resolver Tests`.Integration {
 
     @Test
     func `fetch memoizes successive calls for the same URI (per-process)`() throws {
-        let path = try File.Path.Temporary.deterministic(
-            prefix: "swift-manifests-resolver-test-",
-            key: "fetchMemoizesSameURI",
-            suffix: ".txt"
-        )
+        let path = try File.Path.Temporary.unique(prefix: "swift-manifests-resolver-test-")
         defer {
 
             try? File.System.Delete.delete(at: path)
@@ -293,7 +285,7 @@ extension `Manifest.Resolver Tests`.Integration {
                     case `Manifest.Resolver Tests`.Integration.Resolver.Error.parentFetchFailed(let url, let exitCode, _) =
                         error
                 else { return false }
-                return url == uri && exitCode != 0
+                return url == uri && exitCode == 7
             }
         }
     }
@@ -341,7 +333,8 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
                 content: "let manifest: Int = 1\n",
                 url: uri,
                 filename: File.Path.Component(unchecked: "Lint.swift"),
-                dependencies: []
+                dependencies: [],
+                load: { _, _, _ throws(Manifest.Loader.Error) in `Manifest.Resolver Tests`.Count(rawValue: 1) }
             )
         } throws: { error in
             guard case `Manifest.Resolver Tests`.Integration.Resolver.Error.parentFetchFailed(let url, _, let stderr) = error
@@ -390,6 +383,27 @@ extension `Manifest.Resolver Tests`.`Edge Case` {
             in: "let manifest: Int = 1\n"
         )
         #expect(parent == nil)
+        let parents = try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.parents(
+            from: "let manifest: Int = 1\n",
+            filename: File.Path.Component(unchecked: "Lint.swift"),
+            dependencies: []
+        )
+        #expect(parents.isEmpty)
+    }
+
+    @Test
+    func `a parent directive that is no URI is reported`() {
+        #expect {
+            try Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.parseParent(
+                in: "// parent: https://[::1/Lint.swift\nlet manifest: Int = 1\n"
+            )
+        } throws: { error in
+            guard
+                case Manifest.Resolver<`Manifest.Resolver Tests`.Count, `Manifest.Resolver Tests`.Configuration>.Error
+                    .invalidParent("https://[::1/Lint.swift", _) = error
+            else { return false }
+            return true
+        }
     }
 
     @Test
