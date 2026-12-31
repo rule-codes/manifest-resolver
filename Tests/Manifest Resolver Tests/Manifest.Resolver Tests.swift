@@ -1,6 +1,7 @@
 import File_System
 import JSON
 import Path
+import Standard_Library_Extensions_Test_Support
 import Testing
 import URI
 
@@ -15,7 +16,7 @@ import URI
 struct `Manifest.Resolver Tests` {
     @Suite(.timeLimit(.minutes(1))) struct Unit {}
     @Suite(.timeLimit(.minutes(1))) struct `Edge Case` {}
-    @Suite(.timeLimit(.minutes(5))) struct Integration {}
+    @Suite(.hang) struct Integration {}
 
     struct Count: RawRepresentable, JSON.Coded {
         let rawValue: Swift.Int
