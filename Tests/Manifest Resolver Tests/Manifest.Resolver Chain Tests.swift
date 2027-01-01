@@ -2,13 +2,14 @@ import File_System
 import JSON
 import Path
 import Process
+import Standard_Library_Extensions_Test_Support
 import Testing
 import URI
 
 @testable import Manifest_Loader
 @testable import Manifest_Resolver
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `Manifest.Resolver Chain Tests` {
     struct Count: RawRepresentable, JSON.Coded, Equatable {
         let rawValue: Swift.Int

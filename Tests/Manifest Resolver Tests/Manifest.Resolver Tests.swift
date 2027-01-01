@@ -14,8 +14,8 @@ import URI
 
 @Suite
 struct `Manifest.Resolver Tests` {
-    @Suite(.timeLimit(.minutes(1))) struct Unit {}
-    @Suite(.timeLimit(.minutes(1))) struct `Edge Case` {}
+    @Suite(.hang) struct Unit {}
+    @Suite(.hang) struct `Edge Case` {}
     @Suite(.hang) struct Integration {}
 
     struct Count: RawRepresentable, JSON.Coded {
